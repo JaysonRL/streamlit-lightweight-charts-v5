@@ -225,7 +225,10 @@ function LightweightChartsComponent({
       0
     )
 
-    const containerWidth = chartContainerRef.current.clientWidth
+    // When the component mounts inside hidden Streamlit tabs, clientWidth can be 0.
+    // Use a tiny fallback so the chart has a non-zero initial render size; the
+    // ResizeObserver will correct it once the tab is visible.
+    const containerWidth = Math.max(chartContainerRef.current.clientWidth, 1)
 
     // Initialize the main chart container with base configuration
     const chart = createChart(chartContainerRef.current, {
@@ -268,7 +271,14 @@ function LightweightChartsComponent({
     chart.timeScale().applyOptions({
       borderColor: chartConfig.timeScaleBorderColor || "#2B2B43",
       borderVisible: true,
-    })
+      tickMarkFormatter: (unixTimestamp: number) => {
+        // lightweight-charts tickMarkFormatter receives unix time in seconds.
+        // Format in UTC for stable labels across machines/timezones.
+        const d = new Date(unixTimestamp * 1000)
+        // YYYY-MM-DD HH:mm (UTC)
+        return d.toISOString().slice(0, 16).replace("T", " ")
+      },
+    } as any); // Type assertion to allow tickMarkFormatter
 
     // Apply additional time scale configuration only if configureTimeScale is true
     if (configureTimeScale) {
